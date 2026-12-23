@@ -1,0 +1,19 @@
+# Generated audit reports (do not commit sensitive host data)
+Linux_security_audit_*.txt
+Linux_security_audit_*.pdf
+Linux_security_audit_*.html
+security_audit_temp*.txt
+security_audit_snapshot*.txt
+audit-output/
+reports/
+*.log
+
+# Local secrets and tooling
+.env
+.env.*
+!.env.example
+__pycache__/
+*.pyc
+.venv/
+.DS_Store
+Thumbs.db

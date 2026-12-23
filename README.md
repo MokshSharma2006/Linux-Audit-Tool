@@ -1,5 +1,3 @@
-> **📦 This repository has moved.** Linux Audit Tool v4.0 now lives in [Linux-Audit-Tool/versions/v4.0](https://github.com/MokshSharma2006/Linux-Audit-Tool/tree/main/versions/v4.0), together with all other versions. This repo is archived and no longer updated.
-
 <div align="center">
 
 ```
@@ -12,13 +10,13 @@
 
 # 🛡️ Linux Audit Tool
 
-**A comprehensive Linux security auditing framework that performs 80+ checks across system, network, and port scanning domains — and delivers reports in TXT, PDF, and an interactive HTML dashboard.**
+**A comprehensive Linux security auditing framework that performs 80 checks across system, network, and port scanning domains — and delivers reports in TXT, PDF, and an interactive HTML dashboard.**
 
 [![Version](https://img.shields.io/badge/version-4.0-blue?style=for-the-badge)](https://github.com/MokshSharma2006)
 [![Shell](https://img.shields.io/badge/shell-bash-green?style=for-the-badge&logo=gnu-bash)](https://www.gnu.org/software/bash/)
 [![Platform](https://img.shields.io/badge/platform-Linux-lightgrey?style=for-the-badge&logo=linux)](https://kernel.org)
 
-[Features](#-features) • [Demo](#-demo) • [Installation](#-installation) • [Usage](#-usage) • [Checks](#-audit-checks) • [Output](#-output-formats) • [Requirements](#-requirements) • [Contributing](#-contributing)
+[Features](#-features) • [Demo](#-demo) • [Installation](#-installation) • [Usage](#-usage) • [Checks](#-audit-checks) • [Output](#-output-formats) • [Requirements](#-requirements) • [Releases](#-versions-and-releases) • [Contributing](#-contributing)
 
 </div>
 
@@ -28,14 +26,14 @@
 
 **Linux Audit Tool v4.0** is a self-contained Bash script designed for sysadmins, penetration testers, and security engineers who need a fast, dependency-light way to audit the security posture of any Linux system. No agent installation required — just run the script and get a full report.
 
-The tool covers **50 system checks**, **22 network checks**, and **8 port-scanning checks**, automatically collects security metrics, and renders them in a dark-themed, Chart. js-powered HTML dashboard — alongside traditional TXT and PDF outputs.
+The tool covers **50 system checks**, **22 network checks**, and **8 port-scanning checks**, automatically collects security metrics, and renders them in a dark-themed, Chart.js-powered HTML dashboard — alongside traditional TXT and PDF outputs.
 
 ---
 
 ## ✨ Features
 
-- **80+ Security Checks** — user accounts, SSH config, SUID binaries, world-writable files, firewall rules, open ports, kernel hardening, and more
-- **Interactive HTML Dashboard** — risk score, KPI cards, radar chart, bar charts, severity breakdown, and a security checklist — all in a single self-contained HTML file
+- **80 Security Checks** — user accounts, SSH config, SUID binaries, world-writable files, firewall rules, open ports, kernel hardening, and more
+- **Interactive HTML Dashboard** — risk score, KPI cards, radar chart, bar charts, severity breakdown, and a security checklist — in a local HTML file (charts use Chart.js from a CDN)
 - **Multi-format Output** — choose TXT, PDF, or both at runtime
 - **PDF via Python/reportlab** — structured, paginated PDF with cover page, table of contents, and syntax-aware styling; falls back to `cupsfilter`, `vim+ps2pdf`, or `enscript+ps2pdf`
 - **Auto-install Missing Tools** — detects and offers to install `nmap`, `lsof`, `auditd`, and other dependencies automatically
@@ -81,11 +79,11 @@ Progress: 20% — System Security Audit
 
 ```bash
 # Clone the repository
-git clone https://github.com/MokshSharma2006/Linux-Audit-Tool_V4.0.git
-cd Linux-Audit-Tool_V4.0
+git clone https://github.com/MokshSharma2006/Linux-Audit-Tool.git
+cd Linux-Audit-Tool
 
 # Make the script executable
-chmod +x Linux_Audit_Tool_V4_0.sh
+chmod +x Linux_Audit_Tool_V4.0.sh
 ```
 
 No additional installation is needed. The script will prompt you to install any missing audit tools on first run.
@@ -97,35 +95,18 @@ No additional installation is needed. The script will prompt you to install any 
 ### Basic (interactive)
 
 ```bash
-sudo ./Linux_Audit_Tool_V4_0.sh
+sudo ./Linux_Audit_Tool_V4.0.sh
 ```
 
-### Non-interactive with format flag
+### Command-line options
 
 ```bash
-# Generate TXT report only
-sudo ./Linux_Audit_Tool_V4_0.sh --format txt
-
-# Generate PDF report only
-sudo ./Linux_Audit_Tool_V4_0.sh --format pdf
-
-# Generate both TXT and PDF
-sudo ./Linux_Audit_Tool_V4_0.sh --format both
+./Linux_Audit_Tool_V4.0.sh --help
 ```
 
-### All options
+The v4.0 release accepts `--format`, `--verbose`, and `--quiet` arguments, but its output menu is still interactive and the verbosity flags are not fully implemented. Do not rely on them for unattended automation. Choose TXT, PDF or both at the prompt.
 
-```
-Usage: ./Linux_Audit_Tool_V4_0.sh [OPTIONS]
-
-Options:
-  -h, --help      Show help
-  -v, --verbose   Verbose output
-  -q, --quiet     Minimal console output
-  -f, --format    Output format: txt | pdf | both
-```
-
-> **Tip:** Always run with `sudo` for a complete audit. Without root, some checks (shadow file, auditd rules, lsof, etc.) will be skipped or limited.
+> **Tip:** Root access may be needed for some checks; use elevated privileges only when necessary, on authorized systems. Review the security considerations below before running a privileged audit.
 
 ---
 
@@ -212,7 +193,7 @@ Automatically extracts critical findings from the audit data and provides action
 ## 📊 Output Formats
 
 ### HTML Dashboard
-An interactive, self-contained HTML file — open it in any browser. Includes:
+An interactive HTML file (charts require Chart.js from a CDN) — open it in any browser. Includes:
 - **Risk Score** (0–100) with colour-coded severity label
 - **KPI Cards** — open ports, SUID binaries, world-writable files, failed logins, empty-password accounts, root users, pending updates, running processes
 - **Resource Usage Doughnut** — CPU load, memory usage, disk usage
@@ -256,10 +237,19 @@ Generated via Python `reportlab` (preferred) with a professional cover page, met
 
 ```
 Linux-Audit-Tool/
-├── Linux_Audit_Tool_V4_0.sh    # Main audit script
-├── README.md                    # This file
-└── LICENSE                      # License
+├── Linux_Audit_Tool_V4.0.sh
+├── examples/                    # Historical dashboard examples
+├── templates/
+│   └── dashboard.html            # Shell-generated dashboard template
+├── README.md
+├── CHANGELOG.md
+├── SECURITY.md
+├── CONTRIBUTING.md
+├── .gitignore
+└── LICENSE
 ```
+
+The [examples](examples/) directory contains historical HTML output from several Linux distributions and Raspberry Pi. The [dashboard template](templates/dashboard.html) contains shell placeholders and is not a runnable standalone dashboard.
 
 Output files (generated at runtime):
 ```
@@ -272,16 +262,30 @@ Linux_security_audit_YYYYMMDD_HHMMSS.html   # Interactive Dashboard
 
 ## 🔐 Security Considerations
 
-- Reports may contain **sensitive system information** (password hashes, private key paths, user data). Store and transmit reports securely.
-- This tool is intended for **authorized use only** on systems you own or have explicit written permission to audit.
-- The HTML dashboard is generated as a **local file** — it does not make any outbound network requests (Chart.js is loaded via CDN; consider hosting it locally in air-gapped environments).
-- The script does **not modify** any system configuration — it is purely read-only (except for optionally installing audit tools).
+- **Historical v4.0 security limitation:** TXT/PDF audit output can include raw password hashes, environment variables, authentication logs and other sensitive host information. Do not publish generated reports; store them in a private directory with restrictive permissions. See [SECURITY.md](SECURITY.md).
+- Use only on systems you own or have explicit authorization to assess.
+- The HTML dashboard is local, but loading its charts contacts a third-party CDN. Treat audit reports as confidential, and avoid opening them in environments where external requests are prohibited.
+- The audit reads system data; accepting optional dependency installation changes installed packages. Review prompts before approving.
+- The risk score is a heuristic, not a compliance certification. Missing evidence and locked accounts can affect the historical score; verify findings manually.
+
+---
+
+## 🏷️ Versions and Releases
+
+| Version | Branch | Highlights |
+| --- | --- | --- |
+| [v1.0](https://github.com/MokshSharma2006/Linux-Audit-Tool/releases/tag/v1.0) | `legacy/v1.0` | Initial TXT-based system and network audit |
+| [v2.0](https://github.com/MokshSharma2006/Linux-Audit-Tool/releases/tag/v2.0) | `legacy/v2.0` | Expanded auditing and port scanning |
+| [v3.0](https://github.com/MokshSharma2006/Linux-Audit-Tool/releases/tag/v3.0) | `legacy/v3.0` | TXT and PDF reporting |
+| [v4.0](https://github.com/MokshSharma2006/Linux-Audit-Tool/releases/tag/v4.0) | `main` | 80 checks and interactive HTML dashboard |
+
+The original releases remain available as immutable historical snapshots. See [CHANGELOG.md](CHANGELOG.md) for the version history.
 
 ---
 
 ## 🤝 Contributing
 
-Contributions, bug reports, and feature requests are welcome!
+Contributions, bug reports, and feature requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first; report potential vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
 
 1. Fork the repository
 2. Create a feature branch: `git checkout -b feature/your-feature`
@@ -315,5 +319,4 @@ This project is licensed under the MIT License — see the [LICENSE](LICENSE) fi
 **If this tool helped you, please consider giving it a ⭐ on GitHub!**
 
 *Linux Audit Tool v4.0 — For internal use only. Always audit responsibly.*
-<!-->
 </div>
