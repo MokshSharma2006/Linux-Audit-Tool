@@ -37,3 +37,6 @@ jobs:
             bash -n "$script"
             shellcheck --shell=bash --severity=error "$script"
           done
+      - name: Run isolated synthetic tests
+        if: hashFiles('tests/test_audit.sh') != ''
+        run: bash tests/test_audit.sh

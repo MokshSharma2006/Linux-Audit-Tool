@@ -1,26 +1,28 @@
 #!/bin/bash
 
 # Linux Audit Tool
-# Version: 4.0
+# Version: 4.1
 # Author: Moksh Sharma
 
-echo " _     _                         _             _ _ _      _____           _"
-echo "| |   (_)_ __  _   ___  __      / \  _   _  __| (_) |_   |_   _|__   ___ | |"
-echo "| |   | | '_ \| | | \ \/ /____ / _ \| | | |/ _\` | | __|____| |/ _ \ / _ \| |"
-echo "| |___| | | | | |_| |>  <_____/ ___ \ |_| | (_| | | ||_____| | (_) | (_) | |"
-echo "|_____|_|_| |_|\__,_/_/\_\   /_/   \_\__,_|\__,_|_|\__|    |_|\___/ \___/|_|"
-
-echo ""
-echo ""
-
-echo "================================================================"
-echo "            L I N U X   A U D I T                               "
-echo "================================================================"
-echo " Version : 4.0"
-echo " Author  : Moksh Sharma"
-echo " Project : Linux-Audit-Tool"
-echo " GitHub  : https://github.com/MokshSharma2006"
-echo "================================================================"
+print_intro() {
+    echo " _     _                         _             _ _ _      _____           _"
+    echo "| |   (_)_ __  _   ___  __      / \  _   _  __| (_) |_   |_   _|__   ___ | |"
+    echo "| |   | | '_ \| | | \ \/ /____ / _ \| | | |/ _\` | | __|____| |/ _ \ / _ \| |"
+    echo "| |___| | | | | |_| |>  <_____/ ___ \ |_| | (_| | | ||_____| | (_) | (_) | |"
+    echo "|_____|_|_| |_|\__,_/_/\_\   /_/   \_\__,_|\__,_|_|\__|    |_|\___/ \___/|_|"
+    
+    echo ""
+    echo ""
+    
+    echo "================================================================"
+    echo "            L I N U X   A U D I T                               "
+    echo "================================================================"
+    echo " Version : 4.1"
+    echo " Author  : Moksh Sharma"
+    echo " Project : Linux-Audit-Tool"
+    echo " GitHub  : https://github.com/MokshSharma2006"
+    echo "================================================================"
+}
 
 # Colors
 RED='\033[0;31m'
@@ -36,7 +38,16 @@ OUTPUT_FORMAT="txt"
 OUTPUT_FILE_TXT=""
 OUTPUT_FILE_PDF=""
 OUTPUT_FILE_HTML=""
-TEMP_FILE="/tmp/security_audit_temp_$$.txt"
+TEMP_FILE=""
+TEMP_DIR=""
+OUTPUT_DIR=""
+FORMAT_EXPLICIT=0
+NON_INTERACTIVE=0
+QUIET=0
+VERBOSE=0
+
+# The audit collects confidential host information; never create public reports.
+umask 077
 
 # ── Metric counters (populated during audit) ──────────────────────────────────
 METRIC_OPEN_PORTS=0
@@ -56,6 +67,12 @@ METRIC_UFW_STATUS="unknown"
 METRIC_SSH_ROOT="unknown"
 METRIC_SELINUX="unknown"
 METRIC_APPARMOR="unknown"
+ASSESS_PASSWORD=0
+ASSESS_FAILED=0
+ASSESS_SUID=0
+ASSESS_WORLD=0
+ASSESS_PORTS=0
+ASSESS_UPDATES=0
 
 # ──────────────────────────────────────────────────────────────────
 # Privilege handling
@@ -88,12 +105,12 @@ banner() {
         echo -e "${CYAN}"
         echo "  ╔═══════════════════════════════════════════════════════════╗"
         echo "  ║                LINUX SECURITY AUDIT TOOL                  ║"
-        echo "  ║                    Enhanced Version 4.0                   ║"
+        echo "  ║                    Enhanced Version 4.1                   ║"
         echo "  ╚═══════════════════════════════════════════════════════════╝"
         echo -e "${NC}"
     else
         echo "  ==============================================================="
-        echo "                LINUX SECURITY AUDIT TOOL v4.0                   "
+        echo "                LINUX SECURITY AUDIT TOOL v4.1                   "
         echo "  ==============================================================="
     fi
     echo -e "${YELLOW}Date: $(date)${NC}"
@@ -121,7 +138,7 @@ install_pdf_tools() {
     echo "3) Continue with TXT format only"
     echo "4) Exit"
     while true; do
-        read -p "Enter your choice [1-4]: " install_choice
+        read -r -p "Enter your choice [1-4]: " install_choice || return 1
         case $install_choice in
             1)
                 echo -e "${YELLOW}[*] Attempting to install PDF tools...${NC}"
@@ -187,6 +204,10 @@ auto_install_audit_tools() {
         return 0
     fi
 
+    if (( NON_INTERACTIVE )); then
+        printf '%s\n' "[!] Some tools are unavailable; affected checks may be incomplete." >&2
+        return 0
+    fi
     echo -e "${YELLOW}[!] Missing tools detected:${NC}"
     for t in "${missing_tools[@]}"; do
         echo -e "    ${RED}✗${NC} $t"
@@ -198,7 +219,7 @@ auto_install_audit_tools() {
     echo "3) Exit"
 
     while true; do
-        read -p "Enter your choice [1-3]: " tool_choice
+        read -r -p "Enter your choice [1-3]: " tool_choice || return 0
         case $tool_choice in
             1)
                 echo -e "${YELLOW}[*] Installing missing tools...${NC}"
@@ -234,7 +255,12 @@ auto_install_audit_tools() {
                         ;;
                 esac
 
-                echo -e "${GREEN}[+] Tool installation complete.${NC}"
+                local install_status=$?
+                if (( install_status != 0 )); then
+                    printf "Tool installation failed or was incomplete; continuing.\n" >&2
+                    return 1
+                fi
+                echo -e "${GREEN}[+] Tool installation command finished.${NC}"
                 return 0
                 ;;
             2)
@@ -252,56 +278,65 @@ auto_install_audit_tools() {
     done
 }
 
+pdf_tools_available() {
+    if command -v python3 >/dev/null 2>&1 && python3 -c "import reportlab" >/dev/null 2>&1; then return 0; fi
+    command -v cupsfilter >/dev/null 2>&1 ||
+        command -v wkhtmltopdf >/dev/null 2>&1 ||
+        { command -v ps2pdf >/dev/null 2>&1 && { command -v enscript >/dev/null 2>&1 || command -v vim >/dev/null 2>&1; }; }
+}
+
 check_pdf_tools() {
-    if command -v enscript >/dev/null 2>&1 && command -v ps2pdf >/dev/null 2>&1; then
-        echo -e "${GREEN}[+] Found enscript and ps2pdf${NC}"; return 0
-    elif command -v cupsfilter >/dev/null 2>&1; then
-        echo -e "${GREEN}[+] Found cupsfilter${NC}"; return 0
-    elif command -v vim >/dev/null 2>&1 && command -v ps2pdf >/dev/null 2>&1; then
-        echo -e "${GREEN}[+] Found vim and ps2pdf${NC}"; return 0
+    if pdf_tools_available; then return 0; fi
+    if (( NON_INTERACTIVE )); then
+        printf '%s\n' "[!] PDF generation unavailable; keeping TXT." >&2
+        return 1
     fi
-    echo -e "\n${YELLOW}[!] PDF generation tools not found.${NC}"
-    echo "1) Yes, install PDF tools"
-    echo "2) No, use TXT only"
-    echo "3) Exit"
+    echo "PDF tools are unavailable. [1] Install tools  [2] TXT only  [3] Exit"
+    local pdf_choice
     while true; do
-        read -p "Enter your choice [1-3]: " pdf_choice
+        read -r -p "Enter your choice [1-3]: " pdf_choice || return 1
         case $pdf_choice in
-            1) if install_pdf_tools; then return 0; else return 1; fi ;;
-            2) echo -e "${YELLOW}[!] Using TXT format only...${NC}"; return 1 ;;
-            3) echo -e "${RED}[-] Exiting...${NC}"; exit 0 ;;
-            *) echo -e "${RED}Invalid choice.${NC}" ;;
+            1) install_pdf_tools && pdf_tools_available; return $? ;;
+            2) return 1 ;;
+            3) exit 0 ;;
+            *) echo "Invalid choice." ;;
         esac
     done
 }
 
 choose_output_format() {
-    echo -e "\n${CYAN}════════════════════════════════════════════════════════════════════${NC}"
-    echo -e "${CYAN}                 CHOOSE OUTPUT FORMAT                               ${NC}"
-    echo -e "${CYAN}════════════════════════════════════════════════════════════════════${NC}\n"
-    echo -e "${YELLOW}[1]${NC} Text File (TXT) - Default"
-    echo -e "${YELLOW}[2]${NC} PDF Document"
-    echo -e "${YELLOW}[3]${NC} Both (TXT + PDF)"
-    echo ""
-    while true; do
-        read -p "Select output format [1/2/3] (default: 1): " format_choice
-        case "${format_choice:-1}" in
-            1) OUTPUT_FORMAT="txt";  echo -e "${GREEN}[+] TXT selected${NC}"; break ;;
-            2)
-                if check_pdf_tools; then OUTPUT_FORMAT="pdf"; echo -e "${GREEN}[+] PDF selected${NC}"
-                else OUTPUT_FORMAT="txt"; echo -e "${YELLOW}[!] Falling back to TXT${NC}"; fi
-                break ;;
-            3)
-                if check_pdf_tools; then OUTPUT_FORMAT="both"; echo -e "${GREEN}[+] Both selected${NC}"
-                else OUTPUT_FORMAT="txt"; echo -e "${YELLOW}[!] PDF unavailable, using TXT${NC}"; fi
-                break ;;
-            *) echo -e "${RED}Invalid choice. Enter 1, 2, or 3.${NC}" ;;
-        esac
-    done
-    local timestamp=$(date +%Y%m%d_%H%M%S)
-    OUTPUT_FILE_TXT="Linux_security_audit_${timestamp}.txt"
-    OUTPUT_FILE_PDF="Linux_security_audit_${timestamp}.pdf"
-    OUTPUT_FILE_HTML="Linux_security_audit_${timestamp}.html"
+    local format_choice
+    if (( ! FORMAT_EXPLICIT && ! NON_INTERACTIVE )); then
+        echo "Choose output: [1] TXT  [2] PDF  [3] Both"
+        while true; do
+            read -r -p "Select [1/2/3] (default: 1): " format_choice || format_choice=1
+            case "${format_choice:-1}" in
+                1) OUTPUT_FORMAT=txt; break ;;
+                2) OUTPUT_FORMAT=pdf; break ;;
+                3) OUTPUT_FORMAT=both; break ;;
+                *) echo "Invalid choice. Enter 1, 2 or 3." ;;
+            esac
+        done
+    fi
+    if [[ $OUTPUT_FORMAT != txt ]] && ! check_pdf_tools; then OUTPUT_FORMAT=txt; fi
+}
+
+cleanup() {
+    if [[ -n $TEMP_DIR && -d $TEMP_DIR ]]; then rm -rf -- "$TEMP_DIR"; fi
+}
+
+prepare_output_paths() {
+    local timestamp
+    timestamp=$(date +%Y%m%d_%H%M%S)
+    TEMP_DIR=$(mktemp -d /tmp/linux-audit.XXXXXXXX) || return 1
+    trap cleanup EXIT
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
+    OUTPUT_DIR=$(mktemp -d "./linux-audit-report-${timestamp}-XXXXXXXX") || return 1
+    TEMP_FILE="$TEMP_DIR/audit.txt"
+    OUTPUT_FILE_TXT="$OUTPUT_DIR/Linux_security_audit_${timestamp}.txt"
+    OUTPUT_FILE_PDF="$OUTPUT_DIR/Linux_security_audit_${timestamp}.pdf"
+    OUTPUT_FILE_HTML="$OUTPUT_DIR/Linux_security_audit_${timestamp}.html"
 }
 
 convert_to_pdf() {
@@ -501,7 +536,7 @@ PYEOF
     fi
 
     if command -v cupsfilter >/dev/null 2>&1; then
-        local tmp="/tmp/tmp_utf8_$$.txt"
+        local tmp="$TEMP_DIR/conversion.txt"
         iconv -f UTF-8 -t UTF-8 "$txt_file" > "$tmp" 2>/dev/null || cp "$txt_file" "$tmp"
         cupsfilter "$tmp" > "$pdf_file" 2>/dev/null
         rm -f "$tmp"
@@ -509,16 +544,16 @@ PYEOF
     fi
 
     if command -v vim >/dev/null 2>&1 && command -v ps2pdf >/dev/null 2>&1; then
-        local tmp_ps="/tmp/tmp_audit_$$.ps"
-        cat > /tmp/vim2ps_$$.vim << EOF
+        local tmp_ps="$TEMP_DIR/conversion.ps"
+        cat > "$TEMP_DIR/conversion.vim" << EOF
 :set enc=utf-8
 :set fenc=utf-8
 :set printencoding=utf-8
 :hardcopy > ${tmp_ps}
 :q
 EOF
-        vim -u NONE -U NONE -N -e -s "$txt_file" -S /tmp/vim2ps_$$.vim 2>/dev/null
-        rm -f /tmp/vim2ps_$$.vim
+        vim -u NONE -U NONE -N -e -s "$txt_file" -S "$TEMP_DIR/conversion.vim" 2>/dev/null
+        rm -f "$TEMP_DIR/conversion.vim"
         if [ -f "$tmp_ps" ]; then
             ps2pdf "$tmp_ps" "$pdf_file" 2>/dev/null; rm -f "$tmp_ps"
             [ -f "$pdf_file" ] && { echo -e "${GREEN}[+] PDF via vim+ps2pdf${NC}"; return 0; }
@@ -526,7 +561,7 @@ EOF
     fi
 
     if command -v enscript >/dev/null 2>&1 && command -v ps2pdf >/dev/null 2>&1; then
-        local tmp_ps="/tmp/tmp_audit_$$.ps"
+        local tmp_ps="$TEMP_DIR/conversion.ps"
         enscript --encoding=utf-8 --font=Courier10 --landscape --word-wrap \
                  --margins=30:30:30:30 --output="$tmp_ps" "$txt_file" 2>/dev/null
         if [ -f "$tmp_ps" ]; then
@@ -536,19 +571,19 @@ EOF
     fi
 
     if command -v wkhtmltopdf >/dev/null 2>&1; then
-        local html="/tmp/tmp_audit_$$.html"
+        local html="$TEMP_DIR/conversion.html"
         printf '<!DOCTYPE html><html><head><meta charset="UTF-8"><style>body{font-family:monospace;font-size:11pt;margin:40px}pre{white-space:pre-wrap;word-wrap:break-word}</style></head><body><pre>' > "$html"
-        cat "$txt_file" >> "$html"
+        sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g' "$txt_file" >> "$html"
         printf '</pre></body></html>' >> "$html"
-        wkhtmltopdf --encoding utf-8 "$html" "$pdf_file" 2>/dev/null
+        wkhtmltopdf --disable-javascript --disable-local-file-access --encoding utf-8 "$html" "$pdf_file" 2>/dev/null
         rm -f "$html"
         [ -f "$pdf_file" ] && { echo -e "${GREEN}[+] PDF via wkhtmltopdf${NC}"; return 0; }
     fi
 
-    local asc="/tmp/tmp_ascii_$$.txt"
+    local asc="$TEMP_DIR/ascii.txt"
     sed 's/╔/+/g;s/╗/+/g;s/╚/+/g;s/╝/+/g;s/║/|/g;s/═/-/g;s/─/-/g;s/│/|/g;s/┌/+/g;s/┐/+/g;s/└/+/g;s/┘/+/g' "$txt_file" > "$asc"
     if command -v enscript >/dev/null 2>&1 && command -v ps2pdf >/dev/null 2>&1; then
-        local tmp_ps="/tmp/tmp_audit_$$.ps"
+        local tmp_ps="$TEMP_DIR/conversion.ps"
         enscript --output="$tmp_ps" "$asc" 2>/dev/null
         ps2pdf "$tmp_ps" "$pdf_file" 2>/dev/null
         rm -f "$tmp_ps" "$asc"
@@ -572,6 +607,7 @@ check_append() {
     local description=$4
 
     echo -e "${YELLOW}[*] $section_num - Checking: $title${NC}"
+    if (( VERBOSE )); then printf '    %s\n' "$description"; fi
 
     cat >> "$TEMP_FILE" << EOF
 
@@ -583,16 +619,15 @@ Timestamp: $(date)
 
 EOF
 
-    if eval "$command" >> "$TEMP_FILE" 2>&1; then
+    local exit_code=0
+    # Commands are authored internal checks, not user-provided command strings.
+    eval "$command" >> "$TEMP_FILE" 2>&1 || exit_code=$?
+    if (( exit_code == 0 )); then
         echo "Status: SUCCESS" >> "$TEMP_FILE"
     else
-        local exit_code=$?
-        if [ $exit_code -eq 1 ]; then
-            echo "Status: SUCCESS (no matches found)" >> "$TEMP_FILE"
-        else
-            echo "Status: FAILED or INCOMPLETE (exit code: $exit_code)" >> "$TEMP_FILE"
-        fi
+        printf 'Status: INCOMPLETE OR NO MATCHES (exit code: %s)\n' "$exit_code" >> "$TEMP_FILE"
     fi
+    if (( VERBOSE )); then printf '    Exit status: %s\n' "$exit_code"; fi
 
     printf '\n────────────────────────────────────────────────────────────────────────────\n\n' >> "$TEMP_FILE"
 }
@@ -625,6 +660,22 @@ Working Dir    : $(pwd)
 EOF
 }
 
+# Classify password fields instead of writing password hashes to disk.
+password_status() {
+    local file="${1:-/etc/shadow}"
+    $SUDO awk -F: 'NF >= 2 {
+        if ($2 == "") state = "empty";
+        else if ($2 ~ /^[!*]/) state = "locked or disabled";
+        else state = "set";
+        print $1 ": " state
+    }' "$file"
+}
+
+empty_password_count() {
+    local file="${1:-/etc/shadow}"
+    $SUDO awk -F: '$2 == "" {n++} END {print n+0}' "$file"
+}
+
 system_security_audit() {
     echo -e "\n${BLUE}╔══════════════════════════════════════════════════════════════════════════════╗${NC}"
     echo -e "${BLUE}║                           1. SYSTEM SECURITY AUDIT                          ║${NC}"
@@ -635,11 +686,11 @@ system_security_audit() {
     printf '╚══════════════════════════════════════════════════════════════════════════════╝\n' >> "$TEMP_FILE"
 
     check_append "1.1"  "User Accounts"              "cat /etc/passwd" "All user accounts on the system"
-    check_append "1.2"  "Password Hashes"            "$SUDO cat /etc/shadow 2>/dev/null || echo 'Access denied'" "Password hashes and account expiry info"
-    check_append "1.3"  "Empty Password Accounts"    "$SUDO awk -F: '(\$2==\"\"){print \$1\" - CRITICAL: Empty Password!\"}' /etc/shadow 2>/dev/null || echo 'Requires root'" "Accounts with no password set (critical risk)"
+    check_append "1.2"  "Password Status"            "password_status" "Account password state only; hashes are never collected"
+    check_append "1.3"  "Empty Password Accounts"   "$SUDO awk -F: '(\$2==\"\"){print \$1\" - CRITICAL: Empty Password!\"}' /etc/shadow" "Accounts with genuinely empty password fields"
     check_append "1.4"  "UID 0 Accounts"             "awk -F: '(\$3==0){print \$1\" - UID 0 (root equivalent)\"}' /etc/passwd" "Any account with root-level UID"
     check_append "1.5"  "Last Logins"                "lastlog 2>/dev/null || grep -v 'Never logged in' /var/log/wtmp 2>/dev/null | strings | head -50 || echo 'lastlog not available'" "Last login time for every account"
-    check_append "1.6"  "Currently Logged In Users"  "w && echo && who -a" "Users active right now"
+    check_append "1.6"  "Currently Logged In Users" "who -u" "User sessions without process arguments"
     check_append "1.7"  "Failed Login Attempts"      "$SUDO lastb 2>/dev/null || echo 'No records or access denied'" "All recent failed login attempts"
     check_append "1.8"  "Full Login History"         "last -F 2>/dev/null || last 2>/dev/null || echo 'last not available'" "Complete login/logout history"
     check_append "1.9"  "Password Aging Policy"      "$SUDO chage -l root 2>/dev/null; echo; grep -E '^PASS_MAX_DAYS|^PASS_MIN_DAYS|^PASS_WARN_AGE' /etc/login.defs 2>/dev/null" "Password expiry configuration"
@@ -647,7 +698,7 @@ system_security_audit() {
     check_append "1.11" "Groups and Memberships"     "cat /etc/group; echo; getent group sudo 2>/dev/null; getent group wheel 2>/dev/null; getent group adm 2>/dev/null" "All groups and privileged group memberships"
     check_append "1.12" "SSH Server Configuration"   "$SUDO cat /etc/ssh/sshd_config 2>/dev/null | grep -v '^#' | grep -v '^\$' || echo 'SSH config not accessible'" "Active SSH daemon settings"
     check_append "1.13" "SSH Root Login Status"      "$SUDO grep -i 'PermitRootLogin' /etc/ssh/sshd_config 2>/dev/null || echo 'Not explicitly set (defaults to prohibit-password)'" "Whether root can log in over SSH"
-    check_append "1.14" "SSH Authorized Keys"        "find /root /home -name 'authorized_keys' 2>/dev/null -exec echo '=== {} ===' \\; -exec cat {} \\;" "All SSH public keys authorized on this system"
+    check_append "1.14" "SSH Authorized Key Files" "$SUDO find /root /home -name authorized_keys -type f -exec ls -l {} +" "Authorized key file paths and permissions; key contents omitted"
     check_append "1.15" "SSH Host Keys"              "ls -la /etc/ssh/ssh_host_* 2>/dev/null" "SSH host key files and permissions"
     check_append "1.16" "World-Writable Files"       "$SUDO find / -xdev -type f -perm -0002 -exec ls -l {} + 2>/dev/null || echo 'None found or access denied'" "All world-writable files (security risk)"
     check_append "1.17" "World-Writable Directories" "$SUDO find / -xdev -type d -perm -0002 -exec ls -ld {} + 2>/dev/null || echo 'None found'" "All world-writable directories"
@@ -668,81 +719,81 @@ system_security_audit() {
     check_append "1.32" "Audit Rules"                "$SUDO auditctl -l 2>/dev/null || echo 'No rules or access denied'" "Active auditd rules"
     check_append "1.33" "System Log Directory"       "$SUDO ls -la /var/log/ 2>/dev/null" "All log files and their permissions"
     check_append "1.34" "Logging Daemon Status"      "$SUDO systemctl status rsyslog syslog systemd-journald 2>/dev/null" "Status of syslog / journald services"
-    check_append "1.35" "Authentication Log"         "$SUDO cat /var/log/auth.log 2>/dev/null || $SUDO cat /var/log/secure 2>/dev/null || echo 'Auth log not accessible'" "Full authentication log"
-    check_append "1.36" "Recent Syslog Entries"      "$SUDO tail -200 /var/log/syslog 2>/dev/null || $SUDO journalctl -n 200 --no-pager 2>/dev/null || echo 'Syslog not accessible'" "Last 200 syslog entries"
+    check_append "1.35" "Authentication Log Summary" "$SUDO wc -l /var/log/auth.log /var/log/secure" "Authentication log line counts; raw log contents omitted"
+    check_append "1.36" "Recent Syslog Summary" "$SUDO ls -l /var/log/syslog /var/log/messages; $SUDO journalctl --disk-usage" "Log metadata and journal storage; raw entries omitted"
     check_append "1.37" "Installed Packages"         "dpkg -l 2>/dev/null || rpm -qa 2>/dev/null || pacman -Q 2>/dev/null || echo 'Package manager not detected'" "All installed packages"
     check_append "1.38" "Pending Security Updates"   "$SUDO apt list --upgradable 2>/dev/null | grep -i security || $SUDO yum list updates 2>/dev/null | grep -i security || echo 'None detected or unsupported package manager'" "Available security patches"
     check_append "1.39" "Recent Package Changes"     "grep -iE 'install|upgrade' /var/log/dpkg.log 2>/dev/null | tail -100 || rpm -qa --last 2>/dev/null | head -100 || echo 'Not available'" "Recently installed or upgraded packages"
-    check_append "1.40" "System Cron Directories"    "$SUDO ls -laR /etc/cron.d /etc/cron.daily /etc/cron.hourly /etc/cron.monthly /etc/cron.weekly 2>/dev/null; $SUDO cat /etc/crontab 2>/dev/null" "All system-wide cron job directories"
-    check_append "1.41" "All User Crontabs"          "for user in \$(cut -f1 -d: /etc/passwd); do ct=\$($SUDO crontab -u \"\$user\" -l 2>/dev/null); if [ -n \"\$ct\" ]; then echo \"=== Crontab for \$user ===\"; echo \"\$ct\"; fi; done; $SUDO ls -la /var/spool/cron/crontabs/ 2>/dev/null || true" "Every user's crontab entries"
+    check_append "1.40" "System Cron Directories" "$SUDO ls -ld /etc/crontab /etc/cron.d /etc/cron.daily /etc/cron.hourly /etc/cron.monthly /etc/cron.weekly" "System cron directory metadata; command bodies omitted"
+    check_append "1.41" "User Crontab Metadata" "$SUDO ls -la /var/spool/cron/crontabs/ /var/spool/cron/ 2>/dev/null" "User cron file metadata; command bodies omitted"
     check_append "1.42" "Systemd Timers"             "$SUDO systemctl list-timers --all 2>/dev/null || echo 'Not available'" "All systemd timer units"
     check_append "1.43" "At Jobs"                    "$SUDO atq 2>/dev/null; $SUDO ls -la /var/spool/at/ 2>/dev/null || echo 'at not installed or no jobs'" "Scheduled at-jobs"
     check_append "1.44" "SELinux Status"             "$SUDO sestatus 2>/dev/null || echo 'SELinux not installed'" "SELinux enforcement status and policy"
     check_append "1.45" "AppArmor Status"            "$SUDO aa-status 2>/dev/null || echo 'AppArmor not installed'" "AppArmor profiles and enforcement status"
     check_append "1.46" "Open Files (lsof)"          "$SUDO lsof 2>/dev/null || echo 'lsof not available'" "All open file handles and sockets"
-    check_append "1.47" "Running Processes"          "ps auxf 2>/dev/null || ps aux 2>/dev/null" "All running processes with tree view"
+    check_append "1.47" "Running Processes"         "ps -eo pid,ppid,user,stat,comm" "Process names and IDs without command-line arguments"
     check_append "1.48" "Systemd Services"           "$SUDO systemctl list-units --type=service --all 2>/dev/null || echo 'systemd not available'" "All systemd service units and their status"
-    check_append "1.49" "Environment Variables"      "env | sort" "Current shell environment"
-    check_append "1.50" "Mounted Filesystems"        "mount | sort; echo; cat /etc/fstab 2>/dev/null" "Mounted filesystems and fstab configuration"
+    check_append "1.49" "Environment Variable Names" "compgen -e | sort" "Exported variable names only; values are omitted"
+    check_append "1.50" "Mounted Filesystems"       "findmnt -rn -o TARGET,SOURCE,FSTYPE" "Mount targets and types; mount options and raw fstab omitted"
 
     # ── Collect metrics for graph generation ─────────────────────────────────
     echo -e "${CYAN}[*] Collecting security metrics for dashboard...${NC}"
 
-    # SUID files count
-    METRIC_SUID_FILES=$(find / -perm -4000 -type f 2>/dev/null | wc -l)
-
-    # World-writable files (excluding /proc /sys /dev)
-    METRIC_WORLD_WRITABLE=$(find / -path /proc -prune -o -path /sys -prune -o -path /dev -prune -o \
-        -perm -0002 -type f -print 2>/dev/null | wc -l)
-
-    # Users with empty passwords
-    METRIC_USERS_NO_PASS=$(awk -F: '($2=="" || $2=="!!" || $2=="*"){print $1}' /etc/shadow 2>/dev/null | wc -l)
-
-    # UID 0 (root equivalent) users
-    METRIC_ROOT_USERS=$(awk -F: '$3==0{print $1}' /etc/passwd 2>/dev/null | wc -l)
-
-    # Failed login attempts
-    METRIC_FAILED_LOGINS=$(grep -c "Failed password\|authentication failure\|FAILED" \
-        /var/log/auth.log /var/log/secure /var/log/audit/audit.log 2>/dev/null | \
-        awk -F: '{sum+=$2}END{print sum+0}')
-
-    # Open/listening TCP ports [FIXED LINE]
-    METRIC_OPEN_PORTS=$( { ss -tlnp 2>/dev/null || netstat -tlnp 2>/dev/null; } | grep -c LISTEN )
-
-    # Listening services
-    METRIC_LISTENING_SVCS=$METRIC_OPEN_PORTS
-
-    # Pending security updates [FIXED LINE]
-    METRIC_PENDING_UPDATES=$( { apt list --upgradable 2>/dev/null || yum list updates 2>/dev/null; } | grep -c security )
-
-    # Running processes
-    METRIC_RUNNING_PROCS=$(ps aux 2>/dev/null | wc -l)
-
-    # Disk usage (root partition %)
-    METRIC_DISK_USAGE=$(df / 2>/dev/null | awk 'NR==2{gsub(/%/,"",$5); print $5}')
-
-    # CPU load (1-min)
-    METRIC_CPU_LOAD=$(cat /proc/loadavg 2>/dev/null | awk '{print $1}')
-
-    # Memory
-    METRIC_MEM_TOTAL=$(free -m 2>/dev/null | awk '/^Mem:/{print $2}')
-    METRIC_MEM_USED=$(free -m  2>/dev/null | awk '/^Mem:/{print $3}')
-
-    # UFW / firewall
-    if command -v ufw >/dev/null 2>&1; then
-        METRIC_UFW_STATUS=$(ufw status 2>/dev/null | grep -q "Status: active" && echo "active" || echo "inactive")
+    # Unknown data is not a clean result.
+    local result log count=0 logged=0
+    if result=$(find / -xdev -type f -perm -4000 -printf '.' 2>/dev/null); then
+        METRIC_SUID_FILES=${#result}; ASSESS_SUID=1
     fi
-
-    # SSH root login
-    METRIC_SSH_ROOT=$(grep -i "^PermitRootLogin" /etc/ssh/sshd_config 2>/dev/null | \
-        awk '{print tolower($2)}' | head -1)
-    [ -z "$METRIC_SSH_ROOT" ] && METRIC_SSH_ROOT="not-set"
-
-    # SELinux
-    METRIC_SELINUX=$(sestatus 2>/dev/null | grep "SELinux status" | awk '{print $3}' || echo "not-installed")
-
-    # AppArmor
-    METRIC_APPARMOR=$(aa-status 2>/dev/null | grep -q "apparmor module is loaded" && echo "loaded" || echo "not-loaded")
+    if result=$(find / -xdev -type f -perm -0002 -printf '.' 2>/dev/null); then
+        METRIC_WORLD_WRITABLE=${#result}; ASSESS_WORLD=1
+    fi
+    if result=$(empty_password_count 2>/dev/null) && [[ $result =~ ^[0-9]+$ ]]; then
+        METRIC_USERS_NO_PASS=$result; ASSESS_PASSWORD=1
+    fi
+    METRIC_ROOT_USERS=$(awk -F: '$3==0{n++} END{print n+0}' /etc/passwd)
+    for log in /var/log/auth.log /var/log/secure /var/log/audit/audit.log; do
+        if [[ -r $log ]]; then
+            result=$(grep -Ec 'Failed password|authentication failure|FAILED' "$log" 2>/dev/null)
+            local status=$?
+            if (( status <= 1 )) && [[ $result =~ ^[0-9]+$ ]]; then
+                count=$((count+result)); logged=1
+            fi
+        fi
+    done
+    if (( logged )); then METRIC_FAILED_LOGINS=$count; ASSESS_FAILED=1; fi
+    if result=$(ss -tlnp 2>/dev/null) || result=$(netstat -tlnp 2>/dev/null); then
+        METRIC_OPEN_PORTS=$(grep -c LISTEN <<< "$result" || true)
+        METRIC_LISTENING_SVCS=$METRIC_OPEN_PORTS; ASSESS_PORTS=1
+    fi
+    # Security classification is a package-list heuristic, not a guarantee.
+    if command -v apt >/dev/null 2>&1 && result=$(apt list --upgradable 2>/dev/null); then
+        METRIC_PENDING_UPDATES=$(grep -ic security <<< "$result" || true); ASSESS_UPDATES=1
+    fi
+    METRIC_RUNNING_PROCS=$(ps -e --no-headers 2>/dev/null | wc -l)
+    METRIC_DISK_USAGE=$(df / 2>/dev/null | awk 'NR==2{gsub(/%/,"",$5); print $5}')
+    METRIC_CPU_LOAD=$(awk '{print $1}' /proc/loadavg 2>/dev/null)
+    METRIC_MEM_TOTAL=$(free -m 2>/dev/null | awk '/^Mem:/{print $2}')
+    METRIC_MEM_USED=$(free -m 2>/dev/null | awk '/^Mem:/{print $3}')
+    if command -v ufw >/dev/null 2>&1 && result=$($SUDO ufw status 2>/dev/null); then
+        case "$result" in
+            *"Status: active"*) METRIC_UFW_STATUS=active ;;
+            *"Status: inactive"*) METRIC_UFW_STATUS=inactive ;;
+        esac
+    fi
+    if command -v sshd >/dev/null 2>&1 && result=$($SUDO sshd -T 2>/dev/null); then
+        METRIC_SSH_ROOT=$(awk '$1=="permitrootlogin" {print $2; exit}' <<< "$result")
+        [[ -n $METRIC_SSH_ROOT ]] || METRIC_SSH_ROOT=unknown
+    fi
+    if command -v getenforce >/dev/null 2>&1 && result=$(getenforce 2>/dev/null); then
+        case "$result" in
+            Enforcing) METRIC_SELINUX=enforcing ;;
+            Permissive) METRIC_SELINUX=permissive ;;
+            Disabled) METRIC_SELINUX=disabled ;;
+        esac
+    fi
+    if command -v aa-status >/dev/null 2>&1 && result=$($SUDO aa-status 2>/dev/null); then
+        if grep -q 'apparmor module is loaded' <<< "$result"; then METRIC_APPARMOR=loaded; fi
+    fi
 }
 
 network_security_audit() {
@@ -815,7 +866,7 @@ generate_security_summary() {
     echo -e "${BLUE}║                      4. SECURITY SUMMARY & RECOMMENDATIONS                   ║${NC}"
     echo -e "${BLUE}╚══════════════════════════════════════════════════════════════════════════════╝${NC}\n"
 
-    local SNAPSHOT="/tmp/security_audit_snapshot_$$.txt"
+    local SNAPSHOT="$TEMP_DIR/snapshot.txt"
     cp "$TEMP_FILE" "$SNAPSHOT"
 
     cat >> "$TEMP_FILE" << EOF
@@ -832,9 +883,8 @@ EOF
     echo -e "${YELLOW}[*] Analysing audit results...${NC}"
     echo "Potential findings extracted from audit data:" >> "$TEMP_FILE"
 
-    grep -iE \
-        'empty password|permitrootlogin yes|world.writable|suid.*root|uid 0|password.*none|audit.*inactive|CRITICAL|FAILED' \
-        "$SNAPSHOT" | grep -v "Description:" >> "$TEMP_FILE" 2>/dev/null
+    grep -Ei ' - CRITICAL: Empty Password!$|^[[:space:]]*PermitRootLogin[[:space:]]+yes[[:space:]]*$' "$SNAPSHOT" >> "$TEMP_FILE" 2>/dev/null || true
+    echo "Review the individual checks and dashboard indicators; missing data is not proof of security." >> "$TEMP_FILE"
 
     rm -f "$SNAPSHOT"
 
@@ -911,31 +961,69 @@ NOTE: This is a point-in-time assessment. Schedule recurring audits
 EOF
 }
 
+display_count() {
+    if (( $1 )); then printf '%s' "$2"; else printf Unknown; fi
+}
+chart_count() {
+    if (( $1 )); then printf '%s' "$2"; else printf null; fi
+}
+clamp100() {
+    if (( $1 > 100 )); then printf 100; else printf '%s' "$1"; fi
+}
+metric_color() {
+    local available=$1 count=$2 threshold=$3 alert=$4
+    if (( ! available )); then printf 'var(--muted)'; elif (( count > threshold )); then printf '%s' "$alert"; else printf 'var(--green)'; fi
+}
+metric_dot() {
+    local available=$1 count=$2 threshold=$3 alert=$4
+    if (( ! available )); then printf dot-warn; elif (( count > threshold )); then printf '%s' "$alert"; else printf dot-ok; fi
+}
+
 generate_html_dashboard() {
     local html_file="$1"
     local audit_duration=$(($(date +%s) - SCRIPT_START_TIME))
-
-    # Compute memory percentage safely
     local mem_pct=0
     if [ "${METRIC_MEM_TOTAL:-0}" -gt 0 ] 2>/dev/null; then
         mem_pct=$(( METRIC_MEM_USED * 100 / METRIC_MEM_TOTAL ))
     fi
 
-    # Derive overall risk score (0-100, lower = better)
-    local risk=0
-    [ "$METRIC_SSH_ROOT" = "yes" ]       && risk=$((risk + 25))
-    [ "$METRIC_UFW_STATUS" = "inactive" ] && risk=$((risk + 20))
-    [ "${METRIC_USERS_NO_PASS:-0}" -gt 0 ] && risk=$((risk + 20))
-    [ "$METRIC_SELINUX" = "disabled" ]   && risk=$((risk + 10))
-    [ "$METRIC_APPARMOR" != "loaded" ]   && risk=$((risk + 10))
-    [ "${METRIC_FAILED_LOGINS:-0}" -gt 50 ] && risk=$((risk + 15))
-    [ "${METRIC_SUID_FILES:-0}" -gt 30 ]    && risk=$((risk + 10))
-    [ "$risk" -gt 100 ] && risk=100
-
-    local risk_label="Low"
-    local risk_color="#22c55e"
-    if [ "$risk" -ge 60 ]; then risk_label="High";   risk_color="#ef4444"
-    elif [ "$risk" -ge 30 ]; then risk_label="Medium"; risk_color="#f59e0b"
+    local risk=0 unknown=0 crit=0 high=0 med=0
+    local ssh_risk=null firewall_risk=null user_risk=null file_risk=null mac_risk=null update_risk=null
+    if [[ $METRIC_SSH_ROOT == unknown ]]; then ((unknown+=1))
+    elif [[ $METRIC_SSH_ROOT == yes ]]; then ((risk+=25,crit+=1)); ssh_risk=100
+    else ssh_risk=5; fi
+    if [[ $METRIC_UFW_STATUS == unknown ]]; then ((unknown+=1))
+    elif [[ $METRIC_UFW_STATUS == inactive ]]; then ((risk+=20,crit+=1)); firewall_risk=80
+    else firewall_risk=10; fi
+    if (( ! ASSESS_PASSWORD )); then ((unknown+=1))
+    else
+        if (( METRIC_USERS_NO_PASS > 0 )); then ((risk+=20,crit+=1)); fi
+        user_risk=$(clamp100 "$((METRIC_USERS_NO_PASS*20 + METRIC_ROOT_USERS*5))")
+    fi
+    if (( ! ASSESS_FAILED )); then ((unknown+=1))
+    elif (( METRIC_FAILED_LOGINS > 50 )); then ((risk+=15,high+=1)); fi
+    if (( ! ASSESS_SUID )); then ((unknown+=1))
+    elif (( METRIC_SUID_FILES > 30 )); then ((risk+=10,med+=1)); fi
+    if (( ! ASSESS_WORLD )); then ((unknown+=1))
+    elif (( METRIC_WORLD_WRITABLE > 0 )); then ((high+=1)); fi
+    if (( ASSESS_WORLD && ASSESS_SUID )); then
+        file_risk=$(clamp100 "$((METRIC_WORLD_WRITABLE*2 + METRIC_SUID_FILES))")
+    fi
+    if [[ $METRIC_SELINUX == enforcing || $METRIC_APPARMOR == loaded ]]; then mac_risk=15
+    elif [[ $METRIC_SELINUX == unknown || $METRIC_APPARMOR == unknown ]]; then ((unknown+=1))
+    else ((risk+=10)); mac_risk=80; fi
+    if (( ! ASSESS_UPDATES )); then ((unknown+=1))
+    else
+        if (( METRIC_PENDING_UPDATES > 0 )); then ((med+=1)); fi
+        update_risk=$(clamp100 "$((METRIC_PENDING_UPDATES*5))")
+    fi
+    if (( ! ASSESS_PORTS )); then ((unknown+=1)); fi
+    (( risk > 100 )) && risk=100
+    local risk_label="Low" risk_color="#22c55e" risk_text="$risk/100"
+    if (( unknown > 0 )); then
+        risk_label="Incomplete assessment"; risk_color="#94a3b8"; risk_text="$risk/100 (partial)"
+    elif (( risk >= 60 )); then risk_label="High"; risk_color="#ef4444"
+    elif (( risk >= 30 )); then risk_label="Medium"; risk_color="#f59e0b"
     fi
 
     echo -e "${CYAN}[*] Generating HTML dashboard: ${YELLOW}$html_file${NC}"
@@ -991,9 +1079,9 @@ generate_html_dashboard() {
     <h2>$(hostname) &nbsp;&bull;&nbsp; $(uname -r) &nbsp;&bull;&nbsp; $(date)</h2>
   </div>
   <div style="text-align:right">
-    <div style="font-size:2rem;font-weight:800;color:${risk_color}">${risk}/100</div>
+    <div style="font-size:2rem;font-weight:800;color:${risk_color}">${risk_text}</div>
     <span class="badge" style="background:${risk_color}22;color:${risk_color};border:1px solid ${risk_color}55">Risk: ${risk_label}</span>
-    <div class="meta" style="margin-top:6px">Audit duration: ${audit_duration}s</div>
+    <div class="meta" style="margin-top:6px">Audit duration: ${audit_duration}s · Unassessed indicators: ${unknown}</div>
   </div>
 </div>
 
@@ -1001,27 +1089,27 @@ generate_html_dashboard() {
 <div class="grid grid-4">
 
   <div class="card">
-    <div class="stat-val" style="color:$([ "${METRIC_OPEN_PORTS:-0}" -gt 10 ] && echo 'var(--yellow)' || echo 'var(--green)')">${METRIC_OPEN_PORTS:-0}</div>
+    <div class="stat-val" style="color:$(metric_color "$ASSESS_PORTS" "$METRIC_OPEN_PORTS" 10 'var(--yellow)')">$(display_count "$ASSESS_PORTS" "$METRIC_OPEN_PORTS")</div>
     <div class="stat-label">Open TCP ports</div>
   </div>
 
   <div class="card">
-    <div class="stat-val" style="color:$([ "${METRIC_SUID_FILES:-0}" -gt 30 ] && echo 'var(--yellow)' || echo 'var(--green)')">${METRIC_SUID_FILES:-0}</div>
+    <div class="stat-val" style="color:$(metric_color "$ASSESS_SUID" "$METRIC_SUID_FILES" 30 'var(--yellow)')">$(display_count "$ASSESS_SUID" "$METRIC_SUID_FILES")</div>
     <div class="stat-label">SUID binaries</div>
   </div>
 
   <div class="card">
-    <div class="stat-val" style="color:$([ "${METRIC_WORLD_WRITABLE:-0}" -gt 0 ] && echo 'var(--red)' || echo 'var(--green)')">${METRIC_WORLD_WRITABLE:-0}</div>
+    <div class="stat-val" style="color:$(metric_color "$ASSESS_WORLD" "$METRIC_WORLD_WRITABLE" 0 'var(--red)')">$(display_count "$ASSESS_WORLD" "$METRIC_WORLD_WRITABLE")</div>
     <div class="stat-label">World-writable files</div>
   </div>
 
   <div class="card">
-    <div class="stat-val" style="color:$([ "${METRIC_FAILED_LOGINS:-0}" -gt 20 ] && echo 'var(--red)' || echo 'var(--green)')">${METRIC_FAILED_LOGINS:-0}</div>
+    <div class="stat-val" style="color:$(metric_color "$ASSESS_FAILED" "$METRIC_FAILED_LOGINS" 20 'var(--red)')">$(display_count "$ASSESS_FAILED" "$METRIC_FAILED_LOGINS")</div>
     <div class="stat-label">Failed logins</div>
   </div>
 
   <div class="card">
-    <div class="stat-val" style="color:$([ "${METRIC_USERS_NO_PASS:-0}" -gt 0 ] && echo 'var(--red)' || echo 'var(--green)')">${METRIC_USERS_NO_PASS:-0}</div>
+    <div class="stat-val" style="color:$(metric_color "$ASSESS_PASSWORD" "$METRIC_USERS_NO_PASS" 0 'var(--red)')">$(display_count "$ASSESS_PASSWORD" "$METRIC_USERS_NO_PASS")</div>
     <div class="stat-label">Users w/ empty password</div>
   </div>
 
@@ -1031,7 +1119,7 @@ generate_html_dashboard() {
   </div>
 
   <div class="card">
-    <div class="stat-val" style="color:$([ "${METRIC_PENDING_UPDATES:-0}" -gt 0 ] && echo 'var(--yellow)' || echo 'var(--green)')">${METRIC_PENDING_UPDATES:-0}</div>
+    <div class="stat-val" style="color:$(metric_color "$ASSESS_UPDATES" "$METRIC_PENDING_UPDATES" 0 'var(--yellow)')">$(display_count "$ASSESS_UPDATES" "$METRIC_PENDING_UPDATES")</div>
     <div class="stat-label">Pending sec. updates</div>
   </div>
 
@@ -1073,7 +1161,7 @@ generate_html_dashboard() {
   <div class="card">
     <h3>Access controls</h3>
     <div class="check-row">
-      <span class="dot $([ "$METRIC_SSH_ROOT" != "yes" ] && echo 'dot-ok' || echo 'dot-bad')"></span>
+      <span class="dot $(case "$METRIC_SSH_ROOT" in unknown) echo dot-warn ;; yes) echo dot-bad ;; *) echo dot-ok ;; esac)"></span>
       <span class="check-name">SSH root login</span>
       <span class="check-val">${METRIC_SSH_ROOT}</span>
     </div>
@@ -1083,40 +1171,40 @@ generate_html_dashboard() {
       <span class="check-val">${METRIC_ROOT_USERS:-1}</span>
     </div>
     <div class="check-row">
-      <span class="dot $([ "${METRIC_USERS_NO_PASS:-0}" -eq 0 ] && echo 'dot-ok' || echo 'dot-bad')"></span>
+      <span class="dot $(metric_dot "$ASSESS_PASSWORD" "$METRIC_USERS_NO_PASS" 0 'dot-bad')"></span>
       <span class="check-name">Empty passwords</span>
-      <span class="check-val">${METRIC_USERS_NO_PASS:-0} accounts</span>
+      <span class="check-val">$(display_count "$ASSESS_PASSWORD" "$METRIC_USERS_NO_PASS")</span>
     </div>
     <div class="check-row">
-      <span class="dot $([ "${METRIC_FAILED_LOGINS:-0}" -le 20 ] && echo 'dot-ok' || echo 'dot-warn')"></span>
+      <span class="dot $(metric_dot "$ASSESS_FAILED" "$METRIC_FAILED_LOGINS" 20 'dot-warn')"></span>
       <span class="check-name">Failed login attempts</span>
-      <span class="check-val">${METRIC_FAILED_LOGINS:-0}</span>
+      <span class="check-val">$(display_count "$ASSESS_FAILED" "$METRIC_FAILED_LOGINS")</span>
     </div>
   </div>
 
   <div class="card">
     <h3>Network &amp; firewall</h3>
     <div class="check-row">
-      <span class="dot $([ "$METRIC_UFW_STATUS" = "active" ] && echo 'dot-ok' || echo 'dot-bad')"></span>
+      <span class="dot $(case "$METRIC_UFW_STATUS" in active) echo dot-ok ;; inactive) echo dot-bad ;; *) echo dot-warn ;; esac)"></span>
       <span class="check-name">UFW firewall</span>
       <span class="check-val">${METRIC_UFW_STATUS}</span>
     </div>
     <div class="check-row">
-      <span class="dot $([ "${METRIC_OPEN_PORTS:-0}" -le 10 ] && echo 'dot-ok' || echo 'dot-warn')"></span>
+      <span class="dot $(metric_dot "$ASSESS_PORTS" "$METRIC_OPEN_PORTS" 10 'dot-warn')"></span>
       <span class="check-name">Open ports</span>
-      <span class="check-val">${METRIC_OPEN_PORTS:-0} listening</span>
+      <span class="check-val">$(display_count "$ASSESS_PORTS" "$METRIC_OPEN_PORTS")</span>
     </div>
     <div class="check-row">
-      <span class="dot $([ "${METRIC_PENDING_UPDATES:-0}" -eq 0 ] && echo 'dot-ok' || echo 'dot-warn')"></span>
+      <span class="dot $(metric_dot "$ASSESS_UPDATES" "$METRIC_PENDING_UPDATES" 0 'dot-warn')"></span>
       <span class="check-name">Security updates</span>
-      <span class="check-val">${METRIC_PENDING_UPDATES:-0} pending</span>
+      <span class="check-val">$(display_count "$ASSESS_UPDATES" "$METRIC_PENDING_UPDATES")</span>
     </div>
   </div>
 
   <div class="card">
     <h3>MAC &amp; kernel hardening</h3>
     <div class="check-row">
-      <span class="dot $([ "$METRIC_SELINUX" = "enabled" ] && echo 'dot-ok' || echo 'dot-warn')"></span>
+      <span class="dot $([ "$METRIC_SELINUX" = "enforcing" ] && echo 'dot-ok' || echo 'dot-warn')"></span>
       <span class="check-name">SELinux</span>
       <span class="check-val">${METRIC_SELINUX}</span>
     </div>
@@ -1126,20 +1214,20 @@ generate_html_dashboard() {
       <span class="check-val">${METRIC_APPARMOR}</span>
     </div>
     <div class="check-row">
-      <span class="dot $([ "${METRIC_SUID_FILES:-0}" -le 30 ] && echo 'dot-ok' || echo 'dot-warn')"></span>
+      <span class="dot $(metric_dot "$ASSESS_SUID" "$METRIC_SUID_FILES" 30 'dot-warn')"></span>
       <span class="check-name">SUID binaries</span>
-      <span class="check-val">${METRIC_SUID_FILES:-0} found</span>
+      <span class="check-val">$(display_count "$ASSESS_SUID" "$METRIC_SUID_FILES")</span>
     </div>
     <div class="check-row">
-      <span class="dot $([ "${METRIC_WORLD_WRITABLE:-0}" -eq 0 ] && echo 'dot-ok' || echo 'dot-bad')"></span>
+      <span class="dot $(metric_dot "$ASSESS_WORLD" "$METRIC_WORLD_WRITABLE" 0 'dot-bad')"></span>
       <span class="check-name">World-writable files</span>
-      <span class="check-val">${METRIC_WORLD_WRITABLE:-0} found</span>
+      <span class="check-val">$(display_count "$ASSESS_WORLD" "$METRIC_WORLD_WRITABLE")</span>
     </div>
   </div>
 
 </div>
 
-<footer>Generated by Linux Audit Tool v4.0 &mdash; $(date) &mdash; For internal use only</footer>
+<footer>Generated by Linux Audit Tool v4.1 &mdash; $(date) &mdash; For internal use only</footer>
 
 <script>
 const C={green:'#22c55e',yellow:'#f59e0b',red:'#ef4444',blue:'#3b82f6',purple:'#a855f7',cyan:'#06b6d4',bg3:'#334155',text:'#94a3b8'};
@@ -1166,7 +1254,7 @@ new Chart(document.getElementById('fileRiskChart'),{
     labels:['SUID files','World-writable','Empty-pwd users','Root accounts','Failed logins ÷10'],
     datasets:[{
       label:'Count',
-      data:[${METRIC_SUID_FILES:-0},${METRIC_WORLD_WRITABLE:-0},${METRIC_USERS_NO_PASS:-0},${METRIC_ROOT_USERS:-1},Math.round(${METRIC_FAILED_LOGINS:-0}/10)],
+      data:[$(chart_count "$ASSESS_SUID" "$METRIC_SUID_FILES"),$(chart_count "$ASSESS_WORLD" "$METRIC_WORLD_WRITABLE"),$(chart_count "$ASSESS_PASSWORD" "$METRIC_USERS_NO_PASS"),$METRIC_ROOT_USERS,$(chart_count "$ASSESS_FAILED" "$((METRIC_FAILED_LOGINS/10))")],
       backgroundColor:[C.purple,C.red,C.red,C.yellow,C.yellow],
       borderRadius:6,borderWidth:0
     }]
@@ -1186,12 +1274,7 @@ new Chart(document.getElementById('riskRadar'),{
     datasets:[{
       label:'Risk level',
       data:[
-        $( [ "$METRIC_SSH_ROOT" = "yes" ] && echo 100 || echo 5),
-        $( [ "$METRIC_UFW_STATUS" = "inactive" ] && echo 80 || echo 10),
-        $(echo "${METRIC_USERS_NO_PASS:-0} * 20 + ${METRIC_ROOT_USERS:-1} * 5" | bc 2>/dev/null || echo 10),
-        $(echo "${METRIC_WORLD_WRITABLE:-0} * 2 + ${METRIC_SUID_FILES:-0}" | bc 2>/dev/null | awk '{if($1>100)print 100;else print $1}'),
-        $( [ "$METRIC_SELINUX" != "enabled" ] && [ "$METRIC_APPARMOR" != "loaded" ] && echo 80 || echo 15),
-        $(echo "${METRIC_PENDING_UPDATES:-0} * 5" | bc 2>/dev/null | awk '{if($1>100)print 100;else print $1}')
+        $ssh_risk, $firewall_risk, $user_risk, $file_risk, $mac_risk, $update_risk
       ],
       fill:true,
       backgroundColor:'rgba(239,68,68,.15)',
@@ -1207,17 +1290,17 @@ new Chart(document.getElementById('riskRadar'),{
 });
 
 // Severity pie
-const critCount = $( val=0; [ "$METRIC_SSH_ROOT" = "yes" ] && val=$((val+1)); [ "$METRIC_UFW_STATUS"="inactive" ] && val=$((val+1)); [ "${METRIC_USERS_NO_PASS:-0}" -gt 0 ] && val=$((val+1)); echo $val );
-const highCount = $( val=0; [ "${METRIC_WORLD_WRITABLE:-0}" -gt 0 ] && val=$((val+1)); [ "${METRIC_FAILED_LOGINS:-0}" -gt 50 ] && val=$((val+1)); echo $val );
-const medCount  = $( val=0; [ "${METRIC_SUID_FILES:-0}" -gt 30 ] && val=$((val+1)); [ "${METRIC_PENDING_UPDATES:-0}" -gt 0 ] && val=$((val+1)); echo $val );
-const lowCount  = Math.max(1, 8 - critCount - highCount - medCount);
+const critCount = $crit;
+const highCount = $high;
+const medCount = $med;
+const unknownCount = $unknown;
 new Chart(document.getElementById('severityChart'),{
   type:'doughnut',
   data:{
-    labels:['Critical','High','Medium','Low / Info'],
+    labels:['Critical flags','High flags','Medium flags','Unassessed indicators'],
     datasets:[{
-      data:[critCount,highCount,medCount,lowCount],
-      backgroundColor:[C.red,C.yellow,C.purple,C.green],
+      data:[critCount,highCount,medCount,unknownCount],
+      backgroundColor:[C.red,C.yellow,C.purple,C.bg3],
       borderWidth:0,hoverOffset:4
     }]
   },
@@ -1227,10 +1310,12 @@ new Chart(document.getElementById('severityChart'),{
 </body>
 </html>
 HTMLEOF
+    if [[ $? -ne 0 ]]; then return 1; fi
     echo -e "${GREEN}[+] HTML dashboard saved: ${YELLOW}$html_file${NC}"
 }
 
 show_progress() {
+    if (( QUIET )); then return 0; fi
     local current=$1 total=$2 description=$3
     local percent=$((current * 100 / total))
     if [ $USE_COLORS -eq 1 ]; then
@@ -1240,10 +1325,14 @@ show_progress() {
     fi
 }
 
+run_stage() {
+    if (( QUIET )); then "$@" >/dev/null; else "$@"; fi
+}
+
 main() {
     local total_sections=5 current_section=0
 
-    banner
+    if (( ! QUIET )); then print_intro; banner; fi
 
     if [[ $EUID -eq 0 ]]; then
         echo -e "${GREEN}[+] Running as root — full audit available${NC}"
@@ -1255,38 +1344,39 @@ main() {
     auto_install_audit_tools
 
     choose_output_format
+    prepare_output_paths || { printf "Unable to create private report directories.\n" >&2; exit 1; }
     echo -e "${BLUE}[*] Initialising audit...${NC}"
-    initialize_output
+    initialize_output || { printf "Unable to initialize report.\n" >&2; exit 1; }
 
     current_section=$((current_section + 1))
     show_progress $current_section $total_sections "System Security Audit"
-    system_security_audit
+    run_stage system_security_audit
 
     current_section=$((current_section + 1))
     show_progress $current_section $total_sections "Network Security Audit"
-    network_security_audit
+    run_stage network_security_audit
 
     current_section=$((current_section + 1))
     show_progress $current_section $total_sections "Port Scanning Analysis"
-    port_scanning_audit
+    run_stage port_scanning_audit
 
     current_section=$((current_section + 1))
     show_progress $current_section $total_sections "Generating Security Summary"
-    generate_security_summary
+    run_stage generate_security_summary
 
     # ── Generate HTML dashboard ───────────────────────────────────────────────
     echo -e "\n${BLUE}[*] Generating visual HTML dashboard...${NC}"
-    generate_html_dashboard "$OUTPUT_FILE_HTML"
+    run_stage generate_html_dashboard "$OUTPUT_FILE_HTML" || { printf "HTML generation failed.\n" >&2; exit 1; }
 
     echo -e "\n${BLUE}[*] Saving report(s)...${NC}"
     case $OUTPUT_FORMAT in
         txt)
-            cp "$TEMP_FILE" "$OUTPUT_FILE_TXT"
+            cp "$TEMP_FILE" "$OUTPUT_FILE_TXT" || { printf "Unable to save report.\n" >&2; exit 1; }
             echo -e "${GREEN}[+] Report saved: ${YELLOW}$OUTPUT_FILE_TXT${NC}"
             FINAL_FILE="$OUTPUT_FILE_TXT" ;;
         pdf)
-            cp "$TEMP_FILE" "$OUTPUT_FILE_TXT"
-            if convert_to_pdf "$OUTPUT_FILE_TXT" "$OUTPUT_FILE_PDF"; then
+            cp "$TEMP_FILE" "$OUTPUT_FILE_TXT" || { printf "Unable to save report.\n" >&2; exit 1; }
+            if run_stage convert_to_pdf "$OUTPUT_FILE_TXT" "$OUTPUT_FILE_PDF"; then
                 rm -f "$OUTPUT_FILE_TXT"
                 echo -e "${GREEN}[+] Report saved: ${YELLOW}$OUTPUT_FILE_PDF${NC}"
                 FINAL_FILE="$OUTPUT_FILE_PDF"
@@ -1295,9 +1385,9 @@ main() {
                 FINAL_FILE="$OUTPUT_FILE_TXT"
             fi ;;
         both)
-            cp "$TEMP_FILE" "$OUTPUT_FILE_TXT"
+            cp "$TEMP_FILE" "$OUTPUT_FILE_TXT" || { printf "Unable to save report.\n" >&2; exit 1; }
             echo -e "${GREEN}[+] TXT saved: ${YELLOW}$OUTPUT_FILE_TXT${NC}"
-            if convert_to_pdf "$OUTPUT_FILE_TXT" "$OUTPUT_FILE_PDF"; then
+            if run_stage convert_to_pdf "$OUTPUT_FILE_TXT" "$OUTPUT_FILE_PDF"; then
                 echo -e "${GREEN}[+] PDF saved: ${YELLOW}$OUTPUT_FILE_PDF${NC}"
                 FINAL_FILE="$OUTPUT_FILE_TXT and $OUTPUT_FILE_PDF"
             else
@@ -1321,7 +1411,7 @@ main() {
 }
 
 show_help() {
-    echo -e "${CYAN}Linux Security Audit Tool v4.0${NC}"
+    echo -e "${CYAN}Linux Security Audit Tool v4.1${NC}"
     echo ""
     echo -e "${YELLOW}Usage: $0 [OPTIONS]${NC}"
     echo ""
@@ -1330,6 +1420,7 @@ show_help() {
     echo "  -v, --verbose   Verbose output"
     echo "  -q, --quiet     Minimal console output"
     echo "  -f, --format    Output format: txt | pdf | both"
+    echo "  --non-interactive  Never prompt for output or dependency installation"
     echo ""
     echo "Recommended: sudo $0"
 }
@@ -1338,11 +1429,13 @@ show_help() {
 while [[ $# -gt 0 ]]; do
     case $1 in
         -h|--help)   show_help; exit 0 ;;
-        -v|--verbose) VERBOSE=1; shift ;;
-        -q|--quiet)  QUIET=1; shift ;;
+        -v|--verbose) VERBOSE=1; QUIET=0; shift ;;
+        -q|--quiet)  QUIET=1; VERBOSE=0; shift ;;
+        --non-interactive) NON_INTERACTIVE=1; shift ;;
         -f|--format)
-            if [[ $2 =~ ^(txt|pdf|both)$ ]]; then
+            if [[ ${2:-} =~ ^(txt|pdf|both)$ ]]; then
                 OUTPUT_FORMAT=$2
+                FORMAT_EXPLICIT=1
             else
                 echo -e "${RED}[-] Invalid format. Use txt, pdf, or both.${NC}"; exit 1
             fi
@@ -1351,11 +1444,9 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
-if [ -z "$OUTPUT_FILE_TXT" ]; then
-    timestamp=$(date +%Y%m%d_%H%M%S)
-    OUTPUT_FILE_TXT="Linux_security_audit_${timestamp}.txt"
-    OUTPUT_FILE_PDF="Linux_security_audit_${timestamp}.pdf"
-    OUTPUT_FILE_HTML="Linux_security_audit_${timestamp}.html"
+# A non-interactive run must never wait for a sudo password.
+if (( NON_INTERACTIVE )) && (( EUID != 0 )); then
+    if command -v sudo >/dev/null 2>&1; then SUDO="sudo -n"; else SUDO=""; fi
 fi
 
 main

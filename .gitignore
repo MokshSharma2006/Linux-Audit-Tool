@@ -17,3 +17,4 @@ __pycache__/
 .venv/
 .DS_Store
 Thumbs.db
+linux-audit-report-*/

@@ -8,11 +8,11 @@
 |_____|_|_| |_|\__,_/_/\_\   /_/   \_\__,_|\__,_|_|\__|    |_|\___/ \___/|_|
 ```
 
-# 🛡️ Linux Audit Tool
+# 🛡️ Linux Audit Tool v4.1 (development)
 
 **A comprehensive Linux security auditing framework that performs 80 checks across system, network, and port scanning domains — and delivers reports in TXT, PDF, and an interactive HTML dashboard.**
 
-[![Version](https://img.shields.io/badge/version-4.0-blue?style=for-the-badge)](https://github.com/MokshSharma2006)
+[![Version](https://img.shields.io/badge/version-4.1--dev-blue?style=for-the-badge)](https://github.com/MokshSharma2006)
 [![Shell](https://img.shields.io/badge/shell-bash-green?style=for-the-badge&logo=gnu-bash)](https://www.gnu.org/software/bash/)
 [![Platform](https://img.shields.io/badge/platform-Linux-lightgrey?style=for-the-badge&logo=linux)](https://kernel.org)
 
@@ -24,7 +24,9 @@
 
 ## 📌 Overview
 
-**Linux Audit Tool v4.0** is a self-contained Bash script designed for sysadmins, penetration testers, and security engineers who need a fast, dependency-light way to audit the security posture of any Linux system. No agent installation required — just run the script and get a full report.
+**Linux Audit Tool v4.1 (development)** is a self-contained Bash script designed for sysadmins, penetration testers, and security engineers who need a fast, dependency-light way to audit the security posture of any Linux system. No agent installation required — just run the script and get a full report.
+
+The development version builds on the latest published [v4.0 release](https://github.com/MokshSharma2006/Linux-Audit-Tool/releases/tag/v4.0) with safer report handling and clearer incomplete-assessment indicators. It has not been published as a release yet.
 
 The tool covers **50 system checks**, **22 network checks**, and **8 port-scanning checks**, automatically collects security metrics, and renders them in a dark-themed, Chart.js-powered HTML dashboard — alongside traditional TXT and PDF outputs.
 
@@ -45,33 +47,9 @@ The tool covers **50 system checks**, **22 network checks**, and **8 port-scanni
 
 ---
 
-## 🎬 Demo
+## 🎬 Dashboard Examples
 
-```
-  ╔═══════════════════════════════════════════════════════════╗
-  ║                LINUX SECURITY AUDIT TOOL                  ║
-  ║                    Enhanced Version 4.0                   ║
-  ╚═══════════════════════════════════════════════════════════╝
-
-Date: Thu Apr 30 12:00:00 UTC 2026
-Hostname: myserver
-
-[*] Checking for required audit tools...
-[+] All core audit tools are present.
-
-Progress: 20% — System Security Audit
-[*] 1.1 - Checking: User Accounts
-[*] 1.2 - Checking: Password Hashes
-...
-[+] HTML dashboard saved: Linux_security_audit_20260430_120000.html
-[+] Report saved: Linux_security_audit_20260430_120000.txt
-
-╔════════════════════════════════════════════════════════════════╗
-║                    AUDIT COMPLETED SUCCESSFULLY                ║
-╚════════════════════════════════════════════════════════════════╝
-[+] Results: Linux_security_audit_20260430_120000.txt
-[+] Time   : 47s
-```
+See the [historical v4.0 examples](examples/) for Kali, Ubuntu, Lubuntu, Parrot and Raspberry Pi. They show the presentation of earlier audit output, not the results of v4.1 testing.
 
 ---
 
@@ -83,7 +61,7 @@ git clone https://github.com/MokshSharma2006/Linux-Audit-Tool.git
 cd Linux-Audit-Tool
 
 # Make the script executable
-chmod +x Linux_Audit_Tool_V4.0.sh
+chmod +x Linux_Audit_Tool_V4.1.sh
 ```
 
 No additional installation is needed. The script will prompt you to install any missing audit tools on first run.
@@ -95,18 +73,26 @@ No additional installation is needed. The script will prompt you to install any 
 ### Basic (interactive)
 
 ```bash
-sudo ./Linux_Audit_Tool_V4.0.sh
+sudo ./Linux_Audit_Tool_V4.1.sh
 ```
 
 ### Command-line options
 
 ```bash
-./Linux_Audit_Tool_V4.0.sh --help
+# Choose output without showing the report menu
+sudo ./Linux_Audit_Tool_V4.1.sh --format txt
+
+# Run without prompts or automatic dependency installation
+sudo ./Linux_Audit_Tool_V4.1.sh --non-interactive --format both
+
+# Detailed progress output, or quiet progress
+sudo ./Linux_Audit_Tool_V4.1.sh --verbose
+sudo ./Linux_Audit_Tool_V4.1.sh --quiet
+
+./Linux_Audit_Tool_V4.1.sh --help
 ```
 
-The v4.0 release accepts `--format`, `--verbose`, and `--quiet` arguments, but its output menu is still interactive and the verbosity flags are not fully implemented. Do not rely on them for unattended automation. Choose TXT, PDF or both at the prompt.
-
-> **Tip:** Root access may be needed for some checks; use elevated privileges only when necessary, on authorized systems. Review the security considerations below before running a privileged audit.
+In non-interactive mode, unavailable tools or permissions can leave checks incomplete, and unavailable PDF generation falls back to TXT. Reports are saved in a newly created private `linux-audit-report-*` directory. Review the result before taking action.
 
 ---
 
@@ -117,7 +103,7 @@ The v4.0 release accepts `--format`, `--verbose`, and `--quiet` arguments, but i
 | # | Check | Description |
 |---|-------|-------------|
 | 1.1 | User Accounts | All accounts in `/etc/passwd` |
-| 1.2 | Password Hashes | `/etc/shadow` content and expiry info |
+| 1.2 | Password Status | Empty, locked/disabled or set; no raw hashes |
 | 1.3 | Empty Password Accounts | Accounts with no password — critical risk |
 | 1.4 | UID 0 Accounts | Root-equivalent accounts |
 | 1.5 | Last Logins | `lastlog` output for every account |
@@ -129,7 +115,7 @@ The v4.0 release accepts `--format`, `--verbose`, and `--quiet` arguments, but i
 | 1.11 | Groups and Memberships | All groups; sudo/wheel/adm members |
 | 1.12 | SSH Server Configuration | Active `sshd_config` directives |
 | 1.13 | SSH Root Login Status | `PermitRootLogin` setting |
-| 1.14 | SSH Authorized Keys | All `authorized_keys` files on the system |
+| 1.14 | SSH Authorized Key Files | File metadata without public-key contents |
 | 1.15 | SSH Host Keys | Host key files and permissions |
 | 1.16 | World-Writable Files | All globally writable files |
 | 1.17 | World-Writable Directories | All globally writable directories |
@@ -150,22 +136,22 @@ The v4.0 release accepts `--format`, `--verbose`, and `--quiet` arguments, but i
 | 1.32 | Audit Rules | Active `auditctl -l` rules |
 | 1.33 | System Log Directory | `/var/log/` contents and permissions |
 | 1.34 | Logging Daemon Status | `rsyslog`, `syslog`, `systemd-journald` |
-| 1.35 | Authentication Log | Full `/var/log/auth.log` or `/var/log/secure` |
-| 1.36 | Recent Syslog Entries | Last 200 syslog lines |
+| 1.35 | Authentication Log Summary | Log line counts; raw entries omitted |
+| 1.36 | Log Summary | Log file metadata and journal storage |
 | 1.37 | Installed Packages | `dpkg`, `rpm`, or `pacman` package list |
 | 1.38 | Pending Security Updates | Available security patches |
 | 1.39 | Recent Package Changes | Recently installed or upgraded packages |
-| 1.40 | System Cron Directories | `/etc/cron.*` directories and `/etc/crontab` |
-| 1.41 | All User Crontabs | Every user's scheduled jobs |
+| 1.40 | System Cron Directories | Cron directory metadata, no command bodies |
+| 1.41 | User Crontab Metadata | Cron file metadata, no command bodies |
 | 1.42 | Systemd Timers | All `systemctl list-timers` units |
 | 1.43 | At Jobs | Scheduled `at` jobs |
 | 1.44 | SELinux Status | Enforcement status and policy |
 | 1.45 | AppArmor Status | Profiles and enforcement status |
 | 1.46 | Open Files (lsof) | All open file handles and sockets |
-| 1.47 | Running Processes | `ps auxf` — all processes with tree |
+| 1.47 | Running Processes | Process names and IDs, no command arguments |
 | 1.48 | Systemd Services | All service units and their state |
-| 1.49 | Environment Variables | Current shell environment |
-| 1.50 | Mounted Filesystems | `mount` output and `/etc/fstab` |
+| 1.49 | Environment Variable Names | Names only; values are omitted |
+| 1.50 | Mounted Filesystems | Targets, sources and types, no mount options |
 
 ### 2. Network Security Audit (checks 2.1 – 2.22)
 
@@ -237,7 +223,7 @@ Generated via Python `reportlab` (preferred) with a professional cover page, met
 
 ```
 Linux-Audit-Tool/
-├── Linux_Audit_Tool_V4.0.sh
+├── Linux_Audit_Tool_V4.1.sh
 ├── examples/                    # Historical dashboard examples
 ├── templates/
 │   └── dashboard.html            # Shell-generated dashboard template
@@ -246,13 +232,15 @@ Linux-Audit-Tool/
 ├── SECURITY.md
 ├── CONTRIBUTING.md
 ├── .gitignore
+├── tests/
 └── LICENSE
 ```
 
-The [examples](examples/) directory contains historical HTML output from several Linux distributions and Raspberry Pi. The [dashboard template](templates/dashboard.html) contains shell placeholders and is not a runnable standalone dashboard.
+The [examples](examples/) directory contains historical HTML output from several Linux distributions and Raspberry Pi. The [historical v4.0 dashboard template](templates/dashboard.html) contains shell placeholders and is not a runnable standalone dashboard. The current script embeds its own updated HTML generator.
 
-Output files (generated at runtime):
+Output files (generated in a private report directory at runtime):
 ```
+linux-audit-report-YYYYMMDD_HHMMSS-XXXXXXXX/
 Linux_security_audit_YYYYMMDD_HHMMSS.txt    # Text Report
 Linux_security_audit_YYYYMMDD_HHMMSS.pdf    # PDF Report
 Linux_security_audit_YYYYMMDD_HHMMSS.html   # Interactive Dashboard
@@ -262,11 +250,11 @@ Linux_security_audit_YYYYMMDD_HHMMSS.html   # Interactive Dashboard
 
 ## 🔐 Security Considerations
 
-- **Historical v4.0 security limitation:** TXT/PDF audit output can include raw password hashes, environment variables, authentication logs and other sensitive host information. Do not publish generated reports; store them in a private directory with restrictive permissions. See [SECURITY.md](SECURITY.md).
+- **v4.1 development:** The tool classifies password status without dumping hashes, lists environment variable names without values, and creates restrictive private report directories. Reports may still contain confidential host metadata or unexpected sensitive values in other command output. Do not publish them; see [SECURITY.md](SECURITY.md).
 - Use only on systems you own or have explicit authorization to assess.
 - The HTML dashboard is local, but loading its charts contacts a third-party CDN. Treat audit reports as confidential, and avoid opening them in environments where external requests are prohibited.
 - The audit reads system data; accepting optional dependency installation changes installed packages. Review prompts before approving.
-- The risk score is a heuristic, not a compliance certification. Missing evidence and locked accounts can affect the historical score; verify findings manually.
+- The risk score is a heuristic, not a compliance certification. Unavailable indicators are marked Unknown and the overall score is labeled incomplete; verify findings manually.
 
 ---
 
@@ -277,9 +265,10 @@ Linux_security_audit_YYYYMMDD_HHMMSS.html   # Interactive Dashboard
 | [v1.0](https://github.com/MokshSharma2006/Linux-Audit-Tool/releases/tag/v1.0) | `legacy/v1.0` | Initial TXT-based system and network audit |
 | [v2.0](https://github.com/MokshSharma2006/Linux-Audit-Tool/releases/tag/v2.0) | `legacy/v2.0` | Expanded auditing and port scanning |
 | [v3.0](https://github.com/MokshSharma2006/Linux-Audit-Tool/releases/tag/v3.0) | `legacy/v3.0` | TXT and PDF reporting |
-| [v4.0](https://github.com/MokshSharma2006/Linux-Audit-Tool/releases/tag/v4.0) | `main` | 80 checks and interactive HTML dashboard |
+| [v4.0](https://github.com/MokshSharma2006/Linux-Audit-Tool/releases/tag/v4.0) | tag `v4.0` | Latest published release: 80 checks and interactive HTML dashboard |
+| v4.1 (unreleased) | `main` | Secure report handling, CLI fixes, incomplete-assessment indicators |
 
-The original releases remain available as immutable historical snapshots. See [CHANGELOG.md](CHANGELOG.md) for the version history.
+The original tags and releases remain unchanged as historical snapshots. The main branch now includes unreleased v4.1 changes. See [CHANGELOG.md](CHANGELOG.md) for the version history.
 
 ---
 
@@ -308,6 +297,10 @@ Contributions, bug reports, and feature requests are welcome. Read [CONTRIBUTING
 
 ---
 
+## 🧪 Validation
+
+The included [synthetic tests](tests/test_audit.sh) validate password classification, permissions, report format handling, partial dashboard output and quiet mode without scanning the machine. A full privileged audit and distribution-specific integration tests are still needed before releasing v4.1.
+
 ## 📄 License
 
 This project is licensed under the MIT License — see the [LICENSE](LICENSE) file for details.
@@ -318,5 +311,5 @@ This project is licensed under the MIT License — see the [LICENSE](LICENSE) fi
 
 **If this tool helped you, please consider giving it a ⭐ on GitHub!**
 
-*Linux Audit Tool v4.0 — For internal use only. Always audit responsibly.*
+*Linux Audit Tool v4.1 development — For internal use only. Always audit responsibly.*
 </div>
