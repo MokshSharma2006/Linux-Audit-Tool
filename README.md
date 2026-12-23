@@ -1,4 +1,6 @@
-> **📦 This repository has moved.** Linux Audit Tool v3.0 now lives in [Linux-Audit-Tool/versions/v3.0](https://github.com/MokshSharma2006/Linux-Audit-Tool.git), together with all other versions. This repo is archived and no longer updated.
+> **Historical version:** Linux Audit Tool v3.0 is preserved on this branch. For the latest version, see the [main branch](https://github.com/MokshSharma2006/Linux-Audit-Tool/tree/main) and [all releases](https://github.com/MokshSharma2006/Linux-Audit-Tool/releases).
+>
+> **Security notice:** This older version may collect sensitive host information, including password hashes. Use it only on authorized systems, keep reports private, and prefer a maintained, hardened version for regular use.
 
 # Linux Security Audit Tool
 
@@ -77,7 +79,7 @@ Choose one of these tools for PDF output:
 ### Method 1: Direct Download
 ```bash
 # Download the script
-wget https://raw.githubusercontent.com/MokshSharma2006/Linux-Audit-Tool.git
+wget https://raw.githubusercontent.com/MokshSharma2006/Linux-Audit-Tool/v3.0/Linux_Audit_Tool_V3.0.sh
 
 
 # Make it executable
@@ -87,10 +89,10 @@ chmod +x Linux_Audit_Tool_V3.0.sh
 ### Method 2: Clone Repository
 ```bash
 # Clone the repository
-git clone MokshSharma2006/Linux-Audit-Tool.git
+git clone --branch legacy/v3.0 https://github.com/MokshSharma2006/Linux-Audit-Tool.git
 
 # Navigate to directory
-cd Linux-Audit-Tool_V3.0
+cd Linux-Audit-Tool
 
 # Make it executable
 chmod +x Linux_Audit_Tool_V3.0.sh
@@ -345,7 +347,7 @@ Contributions are welcome! Here's how you can help:
 
 **Moksh Sharma**
 - GitHub: [@MokshSharma2006](https://github.com/MokshSharma2006)
-- Project: [Linux-Audit-Tool_V3.0](https://github.com/MokshSharma2006/Linux-Audit-Tool_V3.0)
+- Project: [Linux Audit Tool v3.0](https://github.com/MokshSharma2006/Linux-Audit-Tool/releases/tag/v3.0)
 
 ## 🙏 Acknowledgments
 
@@ -356,7 +358,6 @@ Contributions are welcome! Here's how you can help:
 
 For issues, questions, or contributions:
 - **GitHub Issues**: [Report a bug](https://github.com/MokshSharma2006/Linux-Audit-Tool/issues)
-- **GitHub Discussions**: [Start a discussion](https://github.com/MokshSharma2006/Linux-Audit-Tool/discussions)
 
 <!-- hello -->
 
