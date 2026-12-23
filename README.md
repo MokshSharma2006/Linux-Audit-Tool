@@ -1,4 +1,4 @@
-> **📦 This repository has moved.** Linux Audit Tool v2.0 now lives in [Linux-Audit-Tool/versions/v2.0](https://github.com/MokshSharma2006/Linux-Audit-Tool/tree/main/versions/v2.0), together with all other versions. This repo is archived and no longer updated.
+> **📦 This repository has moved.** Linux Audit Tool v2.0 now lives in [Linux-Audit-Tool/versions/v2.0](https://github.com/MokshSharma2006/Linux-Audit-Tool.git), together with all other versions. This repo is archived and no longer updated.
 
 # Linux-Audit-Tool_V2.0
 
@@ -87,7 +87,7 @@ auditd (for audit checks)
 
 Clone the repository:
 
-git clone https://github.com/MokshSharma2006/Linux-Audit-Tool_V2.0.git
+git clone https://github.com/MokshSharma2006/Linux-Audit-Tool.git
 cd Linux-Audit-Tool
 
 
