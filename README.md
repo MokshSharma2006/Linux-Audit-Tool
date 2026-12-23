@@ -1,8 +1,8 @@
-> **📦 This repository has moved.** Linux Audit Tool v2.0 now lives in [Linux-Audit-Tool/versions/v2.0](https://github.com/MokshSharma2006/Linux-Audit-Tool.git), together with all other versions. This repo is archived and no longer updated.
+> **Historical version:** Linux Audit Tool v2.0 is preserved on this branch. For the latest version, see the [main branch](https://github.com/MokshSharma2006/Linux-Audit-Tool/tree/main) and [all releases](https://github.com/MokshSharma2006/Linux-Audit-Tool/releases).
+>
+> **Security notice:** This older version may collect sensitive host information, including password hashes. Use it only on authorized systems, keep reports private, and prefer a maintained, hardened version for regular use.
 
-# Linux-Audit-Tool_V2.0
-
-# 🛡️ Linux Security Audit Tool
+# 🛡️ Linux Security Audit Tool v2.0
 
 A comprehensive Bash-based Linux Security Auditing Tool designed to analyze system security, network configuration, firewall rules, running services, and open ports, and generate a detailed security report in a single execution.
 
@@ -87,29 +87,29 @@ auditd (for audit checks)
 
 Clone the repository:
 
-git clone https://github.com/MokshSharma2006/Linux-Audit-Tool.git
+git clone --branch legacy/v2.0 https://github.com/MokshSharma2006/Linux-Audit-Tool.git
 cd Linux-Audit-Tool
 
 
 Make the script executable:
 
-chmod +x linux_audit.sh
+chmod +x Version_2_0.sh
 
 ## ▶️ Usage
 Run normally
-./linux_audit.sh
+./Version_2_0.sh
 
 Run with root privileges (recommended)
-sudo ./linux_audit.sh
+sudo ./Version_2_0.sh
 
 Show help menu
-./linux_audit.sh --help
+./Version_2_0.sh --help
 
 Verbose mode
-./linux_audit.sh --verbose
+./Version_2_0.sh --verbose
 
 Quiet mode
-./linux_audit.sh --quiet
+./Version_2_0.sh --quiet
 
 ## 📂 Output
 
