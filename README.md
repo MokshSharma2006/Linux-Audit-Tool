@@ -1,4 +1,4 @@
-> **📦 This repository has moved.** Linux Audit Tool v3.0 now lives in [Linux-Audit-Tool/versions/v3.0](https://github.com/MokshSharma2006/Linux-Audit-Tool/tree/main/versions/v3.0), together with all other versions. This repo is archived and no longer updated.
+> **📦 This repository has moved.** Linux Audit Tool v3.0 now lives in [Linux-Audit-Tool/versions/v3.0](https://github.com/MokshSharma2006/Linux-Audit-Tool.git), together with all other versions. This repo is archived and no longer updated.
 
 # Linux Security Audit Tool
 
@@ -77,7 +77,8 @@ Choose one of these tools for PDF output:
 ### Method 1: Direct Download
 ```bash
 # Download the script
-wget https://raw.githubusercontent.com/MokshSharma2006/Linux-Audit-Tool/main/Linux_Audit_Tool_V3.0.sh
+wget https://raw.githubusercontent.com/MokshSharma2006/Linux-Audit-Tool.git
+
 
 # Make it executable
 chmod +x Linux_Audit_Tool_V3.0.sh
@@ -86,7 +87,7 @@ chmod +x Linux_Audit_Tool_V3.0.sh
 ### Method 2: Clone Repository
 ```bash
 # Clone the repository
-git clone https://github.com/MokshSharma2006/Linux-Audit-Tool.git
+git clone MokshSharma2006/Linux-Audit-Tool.git
 
 # Navigate to directory
 cd Linux-Audit-Tool_V3.0
