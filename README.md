@@ -1,4 +1,6 @@
-> **📦 This repository has moved.** Linux Audit Tool v1.0 now lives in [Linux-Audit-Tool/versions/v1.0](https://github.com/MokshSharma2006/Linux-Audit-Tool/tree/main/versions/v1.0), together with all other versions. This repo is archived and no longer updated.
+> **Historical version:** Linux Audit Tool v1.0 is preserved on this branch. For the latest version, see the [main branch](https://github.com/MokshSharma2006/Linux-Audit-Tool/tree/main) and [all releases](https://github.com/MokshSharma2006/Linux-Audit-Tool/releases).
+>
+> **Security notice:** This older version may collect sensitive host information, including password hashes. Use it only on authorized systems, keep reports private, and prefer a maintained, hardened version for regular use.
 
 ## Linux Security Audit Tool
 
@@ -46,4 +48,13 @@ This script is designed for administrative users and should be run with `sudo` o
 
 **Always review the results and commands before remediation. This tool is for auditing and assessment purposes only and does not make any system changes**
 
-## Releases Will Be Uploaded Regularly 
+## Installation
+
+```bash
+git clone --branch legacy/v1.0 https://github.com/MokshSharma2006/Linux-Audit-Tool.git
+cd Linux-Audit-Tool
+chmod +x Linux_Audit_Tool.sh
+sudo ./Linux_Audit_Tool.sh
+```
+
+[Download the original v1.0 release](https://github.com/MokshSharma2006/Linux-Audit-Tool/releases/tag/v1.0).
